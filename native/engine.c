@@ -277,6 +277,7 @@ int engine_init(void)
         LOGE("ARM64 engine build ID mismatch");
         return -1;
     }
+    build_matches = 1;
 
 #if defined(__x86_64__)
     // All function entries and inline hooks below describe ARM64 instructions.
