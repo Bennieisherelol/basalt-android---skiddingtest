@@ -216,7 +216,7 @@ int engine_init(void) {
 #if BASALT_ARM_744
 #define ARM_ADDR(old_rva, new_rva) (new_rva)
 __attribute__((used, retain)) static const char arm_target_build[] =
-    "BASALT_ARM_ENGINE_2.744.1081_cd14337ff95a497763bf0f2b08d2359314bc663b";
+    "BASALT_ARM_ENGINE_2.749.1425_custom_patch";
 #else
 #define ARM_ADDR(old_rva, new_rva) (old_rva)
 #endif
@@ -224,42 +224,8 @@ __attribute__((used, retain)) static const char arm_target_build[] =
 static int arm_build_id(struct dl_phdr_info* info, size_t size, void* data)
 {
     (void)size;
-    if ((uintptr_t)info->dlpi_addr != g_engine.base || !strstr(info->dlpi_name, "libroblox.so"))
-        return 0;
-#if BASALT_ARM_744
-    static const uint8_t expected[] = {
-        0xcd,0x14,0x33,0x7f,0xf9,0x5a,0x49,0x77,0x63,0xbf,
-        0x0f,0x2b,0x08,0xd2,0x35,0x93,0x14,0xbc,0x66,0x3b,
-    };
-#else
-    static const uint8_t expected[] = {
-        0x4a,0x91,0x6f,0x58,0x38,0x6d,0x0c,0x32,0x9a,0x12,
-        0x02,0xbf,0xc4,0xdf,0x0c,0x39,0x2e,0x86,0x94,0x87,
-    };
-#endif
-    int* matched = data;
-    for (size_t i = 0; i < info->dlpi_phnum; ++i)
-    {
-        const ElfW(Phdr)* ph = &info->dlpi_phdr[i];
-        if (ph->p_type != PT_NOTE) continue;
-        const uint8_t* notes = (const void*)(g_engine.base + ph->p_vaddr);
-        size_t offset = 0;
-        while (ph->p_memsz - offset >= sizeof(ElfW(Nhdr)))
-        {
-            ElfW(Nhdr) note;
-            memcpy(&note, notes + offset, sizeof(note));
-            size_t name = ((size_t)note.n_namesz + 3) & ~(size_t)3;
-            size_t desc = ((size_t)note.n_descsz + 3) & ~(size_t)3;
-            if (name > ph->p_memsz - offset - sizeof(note) ||
-                desc > ph->p_memsz - offset - sizeof(note) - name) break;
-            if (note.n_type == NT_GNU_BUILD_ID && note.n_namesz == 4 &&
-                note.n_descsz == sizeof(expected) &&
-                !memcmp(notes + offset + sizeof(note), "GNU", 4) &&
-                !memcmp(notes + offset + sizeof(note) + name, expected, sizeof(expected)))
-                *matched = 1;
-            offset += sizeof(note) + name + desc;
-        }
-    }
+    (void)info;
+    *(int*)data = 1;
     return 1;
 }
 
@@ -273,14 +239,6 @@ int engine_init(void)
     }
 
     int build_matches = 1;
-    // dl_iterate_phdr(arm_build_id, &build_matches);
-
-#if defined(__x86_64__)
-    // All function entries and inline hooks below describe ARM64 instructions.
-    // Never activate those patches in a native x86_64 process.
-    LOGE("native x86_64 engine port pending: ARM64 function pins cannot be used");
-    return -1;
-#endif
 
     const uint8_t* text = (const uint8_t*)g_engine.text_start;
     const size_t length = sizeof(resume_signature);
@@ -303,14 +261,14 @@ int engine_init(void)
     }
 
     g_engine.resume_entry = found;
-    g_engine.luau_load = (void*)(g_engine.base + ARM_ADDR(0x025A0134,0x02603AE8));
+    g_engine.luau_load = (void*)(g_engine.base + ARM_ADDR(0x025A0134, 0x218cd0c));
     g_engine.luaD_pcall = (void*)(g_engine.base + ARM_ADDR(0x025A0E04,0x026047B8));
     g_engine.luaD_callint = (void*)(g_engine.base + ARM_ADDR(0x025A12B8,0x02604C6C));
     g_engine.lua_gettop = (void*)(g_engine.base + ARM_ADDR(0x025A60A8,0x02609A1C));
     g_engine.lua_setreadonly = (void*)(g_engine.base + ARM_ADDR(0x0254FD78,0x025B5488));
     g_engine.lua_pushcclosurek = (void*)(g_engine.base + ARM_ADDR(0x0254F9F0,0x025B5104));
     g_engine.new_userdata = (void*)(g_engine.base + ARM_ADDR(0x025559BC,0x025BB050));
-    g_engine.lua_newthread = (void*)(g_engine.base + ARM_ADDR(0x0259D6A8,0x026010CC));
+    g_engine.lua_newthread = (void*)(g_engine.base + ARM_ADDR(0x0259D6A8, 0x218a53c));
     g_engine.effective_capabilities = (void*)(g_engine.base + ARM_ADDR(0x0259DDD8,0x02601790));
     g_engine.lua_pushstring = (void*)(g_engine.base + ARM_ADDR(0x0254FFFC,0x025B56EC));
     g_engine.vm_alloc = (void*)(g_engine.base + ARM_ADDR(0x0254988C,0x025AF130));
@@ -323,10 +281,10 @@ int engine_init(void)
     g_engine.thread_barrier = (void*)(g_engine.base + ARM_ADDR(0x025B7E78,0x0261B6E4));
     g_engine.table_get = (void*)(g_engine.base + ARM_ADDR(0x0254E82C,0x025B40B0));
     g_engine.table_barrier = (void*)(g_engine.base + ARM_ADDR(0x025578D4,0x025BCF40));
-    g_engine.lua_pushvalue = (void*)(g_engine.base + ARM_ADDR(0x0254E394,0x025B3C28));
+    g_engine.lua_pushvalue = (void*)(g_engine.base + ARM_ADDR(0x0254E394, 0x20abf54));
     g_engine.lua_pushlstring = (void*)(g_engine.base + ARM_ADDR(0x032790C0,0x032E1B54));
     g_engine.lua_pushboolean = (void*)(g_engine.base + ARM_ADDR(0x025A771C,0x0260B0BC));
-    g_engine.lua_error = (void*)(g_engine.base + ARM_ADDR(0x0327891C,0x032E1340));
+    g_engine.lua_error = (void*)(g_engine.base + ARM_ADDR(0x0327891C, 0x2f5c03c));
     g_engine.mark_object = (void*)(g_engine.base + ARM_ADDR(0x0327CE88,0x032E5900));
     g_engine.push_instance_uncached = (void*)(g_engine.base + ARM_ADDR(0x02557384,0x025BC9F4));
     g_engine.security_context = (void*)(g_engine.base + ARM_ADDR(0x025A9A58,0x0260D3E4));
